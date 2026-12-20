@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>merry christmas</title>
+<style>
+:root{--ink:#f2f0ed;--soft:#8d8b88;--line:#2e2d2c;--card:rgba(24,23,23,.82)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;color:var(--ink);overflow:hidden;
+  background:radial-gradient(120% 80% at 50% 38%,#232222 0%,#121212 45%,#080808 100%);
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(480px,calc(100% - 24px));
+  background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:20px;padding:14px;
+  box-shadow:0 20px 50px rgba(0,0,0,.45);transition:opacity .6s;opacity:0;pointer-events:none}
+#panel.show{opacity:1;pointer-events:auto}
+.row{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:10px}
+.row+.row{margin-top:10px}
+.row>span{color:var(--soft);font-size:14px}
+.seg{display:grid;gap:4px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{font:inherit;font-size:14px;padding:10px 4px;border:0;border-radius:9px;background:none;color:var(--ink);cursor:pointer;transition:background .15s,color .15s;white-space:nowrap}
+.seg button:hover{background:rgba(255,255,255,.06)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#111}
+#intro{position:fixed;left:0;right:0;bottom:max(40px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 24px;transition:opacity .6s}
+#intro.gone{opacity:0;pointer-events:none}
+#intro h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-style:italic;font-size:clamp(38px,7vw,60px);letter-spacing:-.01em;margin:0 0 6px}
+#intro p{color:var(--soft);font-size:17px;margin:0 0 22px}
+#intro button{font:inherit;font-size:15px;font-weight:600;padding:12px 34px;border-radius:999px;border:0;background:var(--ink);color:#111;cursor:pointer;transition:transform .15s}
+#intro button:hover{transform:scale(1.04)}
+#intro button:disabled{opacity:.4;cursor:default;transform:none}
+#err{position:fixed;inset:0;display:grid;place-items:center;padding:30px;text-align:center}
+#err[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="intro"><h1>merry christmas</h1><p>here’s a gift for you</p><button id="open" disabled>one sec…</button></div>
+<div id="err" hidden></div>
+<div id="panel">
+  <div id="body"></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/controls/OrbitControls.js":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const errEl = document.getElementById('err');
+try {
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 5, 80000); camera.up.set(0,0,1);
+camera.position.set(1100,1300,600);
+const controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.enablePan = false;
+controls.minDistance = 380; controls.maxDistance = 1800; controls.autoRotateSpeed = 1.2;
+
+// soft studio light: a bright sky and a warm floor bounce, so the silver reads as silver
+function studioEnv(){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0,0,0,256); grd.addColorStop(0,'#3a3a3a'); grd.addColorStop(.5,'#151515'); grd.addColorStop(1,'#0a0a0a');
+  g.fillStyle = grd; g.fillRect(0,0,512,256);
+  g.fillStyle = '#ffffff'; g.fillRect(70,35,120,70); g.fillRect(330,50,90,45); g.fillStyle = '#bfbfbf'; g.fillRect(230,20,40,30);
+  const tex = new THREE.CanvasTexture(c); tex.mapping = THREE.EquirectangularReflectionMapping; tex.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromEquirectangular(tex).texture; pm.dispose(); return env;
+}
+scene.environment = studioEnv();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x202020, 0.55));
+const rim = new THREE.DirectionalLight(0xdfe8ff, 1.3); rim.position.set(-700,-300,700); scene.add(rim);
+const sun = new THREE.DirectionalLight(0xfff6ec, 1.5); sun.position.set(420,900,900); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera, {left:-450,right:450,top:450,bottom:-450,near:200,far:2600}); sun.shadow.radius = 6; sun.shadow.bias = -0.0005;
+sun.target.position.set(0,100,180); scene.add(sun, sun.target);
+
+const shadowMat = new THREE.ShadowMaterial({opacity:.5});
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(60000,30000), new THREE.MeshStandardMaterial({color:0x303030, roughness:.95, metalness:0, envMapIntensity:.3})); wall.rotation.x = -Math.PI/2; wall.position.set(0,-21.7,250); wall.receiveShadow = true; scene.add(wall);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000,4000), shadowMat); floor.position.z = -24.2; floor.receiveShadow = true; scene.add(floor);
+
+const PARTS = [
+  {f:'HB',k:'body'},
+  {f:'D_ear_R',k:'ear'},{f:'E_ear_L',k:'ear'},{f:'F_leg_R',k:'leg'},{f:'G_leg_L',k:'leg'},
+  {f:'H_back_plate',k:'dark'},
+  {f:'M1_bowl',k:'mod'},{f:'M2_key_hooks',k:'mod'},{f:'M3_key_ring',k:'mod'},{f:'M4_ring_dish',k:'mod'},
+  {f:'I_wall_cleat',k:'dark',mode:'wall'},{f:'S1_stand_base',k:'dark',mode:'stand'},{f:'S3_stand_upper',k:'dark',mode:'stand'},
+];
+const SILVER=[0.78,0.79,0.82], WHITE=[0.95,0.95,0.94], BLACK=[0.05,0.05,0.06];
+function zone(k,x,y,z,ny){
+  if (k==='body'){ const ax=Math.abs(x), face=y>180&&z>205, zc=292-(ax-22)*(54/90);
+    if (((x/23)**2+((y-335)/18)**2+((z-247)/17)**2)<1.5) return BLACK;
+    if (face&&Math.abs(z-zc)<22&&ax>20&&ax<125) return BLACK;
+    if (face&&z-zc>=22&&z-zc<44&&ax>20) return WHITE;
+    if (face&&z-zc<=-22&&y>215) return WHITE; return SILVER; }
+  if (k==='ear') return ny>0.35?BLACK:(ny>-0.2?WHITE:SILVER);
+  if (k==='leg') return z<48?BLACK:SILVER;
+  return null;
+}
+async function loadMesh(name){
+  const d = await (await fetch('m/'+name+'.json')).json();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(d.v, x=>x*0.02),3)); g.setIndex(d.f);
+  const flat = g.toNonIndexed(); flat.computeVertexNormals(); return flat;
+}
+const MAT = {
+  body: new THREE.MeshStandardMaterial({vertexColors:true, metalness:.6, roughness:.28, flatShading:true, envMapIntensity:1.4}),
+  mod:  new THREE.MeshStandardMaterial({color:0xcfd0d4, metalness:.6, roughness:.28, flatShading:true, envMapIntensity:1.4}),
+  dark: new THREE.MeshStandardMaterial({color:0x2a2a2c, metalness:.3, roughness:.45, flatShading:true, envMapIntensity:.8}),
+};
+const root = new THREE.Group(); scene.add(root);
+async function loadAll(){
+  await Promise.all(PARTS.map(async p=>{
+    const geo = await loadMesh(p.f);
+    if (['body','ear','leg'].includes(p.k)){
+      const pos=geo.attributes.position, nor=geo.attributes.normal, n=pos.count, cols=new Float32Array(n*3);
+      for (let i=0;i<n;i+=3){ const x=(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3, y=(pos.getY(i)+pos.getY(i+1)+pos.getY(i+2))/3, z=(pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/3;
+        const c=zone(p.k,x,y,z,nor.getY(i)); for (let k=0;k<3;k++) cols.set(c,(i+k)*3); }
+      geo.setAttribute('color', new THREE.BufferAttribute(cols,3));
+    }
+    p.mesh = new THREE.Mesh(geo, ['body','ear','leg'].includes(p.k) ? MAT.body : MAT[p.k]);
+    p.mesh.castShadow = true; root.add(p.mesh);
+  }));
+}
+
+// ---------------------------------------------------------------- options (all on one screen, change anything any time)
+const HOLD = [['M1_bowl','bowl'],['M4_ring_dish','ring dish'],['M2_key_hooks','key hooks'],['M3_key_ring','key ring']];
+const WHERE = [['wall','wall'],['stand','stand']];
+const state = {open:false, hold:'M1_bowl', where:'wall'};
+const VIEW = {cam:[1050,1200,430], tgt:[0,115,170]};
+function apply(){
+  for (const p of PARTS){
+    let vis = true;
+    if (p.k==='mod') vis = p.f===state.hold;
+    if (p.mode) vis = p.mode===state.where;
+    p.mesh.visible = vis;
+  }
+  wall.visible = state.open && state.where==='wall'; floor.visible = state.open && state.where==='stand';
+}
+const panel=document.getElementById('panel'), bodyEl=document.getElementById('body');
+const row = (k,label,opts)=>`<div class="row"><span>${label}</span><div class="seg" style="grid-template-columns:repeat(${opts.length},1fr)">${opts.map(([v,l])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${state[k]===v}">${l}</button>`).join('')}</div></div>`;
+function render(){ bodyEl.innerHTML = row('hold','holds',HOLD) + row('where','goes on',WHERE); }
+let tween = null;
+function toView(dur){ tween = {from:{pos:camera.position.clone(), tgt:controls.target.clone()}, to:{pos:new THREE.Vector3(...VIEW.cam), tgt:new THREE.Vector3(...VIEW.tgt)}, t0:performance.now(), dur}; }
+bodyEl.addEventListener('click', e=>{ const b=e.target.closest('button[data-k]'); if(!b) return;
+  const changed = state[b.dataset.k]!==b.dataset.v; state[b.dataset.k]=b.dataset.v; render(); apply();
+  if (changed && b.dataset.k==='where') toView(1100); });
+
+// ---------------------------------------------------------------- loop
+const ease = t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function resize(){ const w=innerWidth, h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.fov = w<640?50:29;
+  camera.setViewOffset(w,h,0,h*(w<640?0.13:0.05),w,h);   // lift the model above the panel
+  camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let dragging = false, swayT = 0, swayPrev = 0;
+controls.addEventListener('start', ()=>dragging=true); controls.addEventListener('end', ()=>dragging=false);
+const clock = new THREE.Clock();
+function turn(dt){
+  if (dragging || tween){ swayT = 0; swayPrev = 0; return; }
+  const onWall = state.open && state.where==='wall';
+  let d;
+  if (onWall){ swayT += dt; const o = 0.55*Math.sin(swayT*0.45); d = o - swayPrev; swayPrev = o; }
+  else { d = dt*0.28; swayT = 0; swayPrev = 0; }
+  const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(new THREE.Vector3(0,0,1), d); camera.position.copy(controls.target).add(off);
+}
+renderer.setAnimationLoop(()=>{
+  const dt = Math.min(clock.getDelta(), .05);
+  if (tween){ const k = Math.min((performance.now()-tween.t0)/tween.dur, 1), e = ease(k);
+    camera.position.lerpVectors(tween.from.pos, tween.to.pos, e); controls.target.lerpVectors(tween.from.tgt, tween.to.tgt, e); if (k>=1) tween=null; }
+  turn(dt); controls.update(); renderer.render(scene, camera);
+});
+await loadAll(); apply();
+camera.position.set(1250,1800,600); controls.target.set(0,140,105);
+const openBtn = document.getElementById('open'); openBtn.disabled = false; openBtn.textContent = 'open';
+openBtn.addEventListener('click', ()=>{ document.getElementById('intro').classList.add('gone'); state.open = true; render(); apply(); panel.classList.add('show'); toView(1500); });
+} catch (e) { errEl.hidden = false; errEl.textContent = 'this needs a browser with 3D turned on. try chrome or safari. (' + e.message + ')'; }
+</script>
+</body>
+</html>
